@@ -14,7 +14,14 @@
           { "file": "GPSemu.prx", "target": "ms0:/SEPLUGINS/GPSemu.prx" }
        ],
        "register": [
-          "UCES00881, ms0:/SEPLUGINS/GPSemu.prx, on"
+          "UCES00881, ms0:/SEPLUGINS/GPSemu.prx, on",
+          "UCES00882, ms0:/SEPLUGINS/GPSemu.prx, on",
+          "UCES00883, ms0:/SEPLUGINS/GPSemu.prx, on",
+          "UCES00884, ms0:/SEPLUGINS/GPSemu.prx, on",
+          "UCES00885, ms0:/SEPLUGINS/GPSemu.prx, on",
+          "UCES00886, ms0:/SEPLUGINS/GPSemu.prx, on",
+          "UCES00853, ms0:/SEPLUGINS/GPSemu.prx, on",
+          "NPES00053, ms0:/SEPLUGINS/GPSemu.prx, on"
        ]
     }
 }
