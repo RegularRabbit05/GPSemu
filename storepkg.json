@@ -1,0 +1,20 @@
+{
+    "pkgver": 1,
+    "type": "plugin",
+    "name": "GPSemu",
+    "author": "RegularRabbit05",
+    "description": "Emulate the PSP gps attachment\nFetch gps data using your phone!",
+    "link": "https://github.com/RegularRabbit05/GPSemu",
+    "image": "githubusercontent:StoreStation/previews/refs/heads/main/gpsemupreview.jpg",
+    "version": "1.0",
+    "download": {
+       "remote": "github:RegularRabbit05/GPSemu/releases/latest/download/GPSemu.prx ",
+       "compressed": false,
+       "targets": [
+          { "file": "GPSemu.prx", "target": "ms0:/SEPLUGINS/GPSemu.prx" }
+       ],
+       "register": [
+          "UCES00881, ms0:/SEPLUGINS/GPSemu.prx, on"
+       ]
+    }
+}

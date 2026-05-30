@@ -1,0 +1,38 @@
+name: PSP Build
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    container:
+      image: pspdev/pspdev:latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v6
+
+    - name: Build repository
+      run: make
+
+    - name: Get current date
+      id: get_date
+      run: echo "date=$(date +'%B %d, %Y')" >> $GITHUB_OUTPUT
+
+    - name: Create GitHub Release
+      uses: softprops/action-gh-release@v3
+      if: github.event_name != 'pull_request' 
+      with:
+        tag_name: ${{ github.run_id }}
+        name: ${{ steps.get_date.outputs.date }}
+        files: |
+          GPSemu.prx

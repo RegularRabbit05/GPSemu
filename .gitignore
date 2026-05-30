@@ -1,0 +1,5 @@
+EBOOT.PBP
+/.idx/buildtools/watcher/package-lock.json
+/.idx/buildtools/watcher/node_modules/
+*.o
+*.prx
