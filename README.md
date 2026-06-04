@@ -1,4 +1,6 @@
 # GPS emulator plugin for the PlayStation Portable
+<i> Also featured on [Komstation](https://www.komstation.com/magazine/gpsemu-wireless-gps-driver-for-psp-using-your-phone/) </i> <br>
+
 Tired of the slow gps attachment that takes ages to connect? <br>
 Tired of the gps losing signals anywhere there is something taller than your car? <br>
 **Worry not as GPSemu is here**
@@ -12,6 +14,11 @@ No more carrying around the dongle, no need to purchase weird adapters for the P
 Well like any other plugin! It requires ARK-4 or newer, drop the PRX file into your SEPLUGINS/ folder on your memory stick and register it into your PLUGINS.TXT for your version of [Go!Explore](https://www.serialstation.com/search/?search=GO%21Explore) or any other app that requires the GPS.<br>
 ### Too lazy? Try out StoreStation for automatic installation
 > https://github.com/RegularRabbit05/StoreStation
+
+
+The plugin will create a text file in SEPLUGINS/GPSEMU/ that contains all the Wi-Fi access points registered on your PSP. <br>
+Just delete all the lines in the file except the one that contains your phone’s access point and you are good to go. <br>
+If you don’t want to do this manually you can use the (first of its kind) plugin configuration application. The tool will graphically let you select the correct Wi-Fi and test the connection to the application, finally showing your location on the in-app 3D globe viewer.
 
 ## But how does it work you might ask?
 It's pretty simple, this plugin detects requests to load the usb gps driver and just patches out all the required functions to use the custom tcp-based ones, then starts the integrated WiFi and connects to your default device without user interaction! As such the plugin is completely inactive if the game doesn't require the GPS (so you might get away with registering it for all games).
@@ -31,3 +38,4 @@ The server is listening on port 52380 on the phone. The PSP will find the server
 - https://github.com/JoseAaronLopezGarcia for Ark and its API
 - https://github.com/pspdev/ for the sdk
 - https://github.com/hrydgard/ppsspp for reverse engineering the psp's drivers
+- https://github.com/mcidclan/psp-undocumented-sorcery/blob/main/llsc-atomic/main.h mutexes
