@@ -6,7 +6,7 @@
     "description": "Emulate the PSP gps attachment\nFetch gps data using your phone!",
     "link": "https://github.com/RegularRabbit05/GPSemu",
     "image": "githubusercontent:StoreStation/previews/refs/heads/main/gpsemupreview.jpg",
-    "version": "1.0",
+    "version": "1.1",
     "download": {
        "remote": "github:RegularRabbit05/GPSemu/releases/latest/download/GPSemu.prx ",
        "compressed": false,

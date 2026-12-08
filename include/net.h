@@ -17,9 +17,8 @@ typedef struct {
 
 #pragma pack(pop)
 
-volatile char tryInit;
-volatile SceUID netThid;
-volatile short selectedNetwork;
+volatile SceUID netThid = -1;
+volatile short selectedNetwork = -1;
 
 char join_network(const short idx, SceUID fd, const char* ssid) {
     netData name;
@@ -32,16 +31,17 @@ char join_network(const short idx, SceUID fd, const char* ssid) {
         sceIoWrite(fd, name.asString, strlen_c(name.asString));
         sceIoWrite(fd, "\n", 1);
         return 0;
-    } else return 0;
+    } else if (fd != -2) return 0;
 
-    int stateLast = -1;
-    int err = sceNetApctlConnect(idx);
     while (netThid >= 0) {
-        int state;
+        int state = 0;
         sceNetApctlGetState(&state);
-        if (state > stateLast) stateLast = state;
         if (state == 4) return 1;
-        sceKernelDelayThreadCB(50 * 1000);
+
+        if (state == 0) {
+            sceNetApctlConnect(idx);
+            for (int i = 0; netThid >= 0 && i < 10; i++) sceKernelDelayThreadCB(50 * 1000);
+        } else sceKernelDelayThreadCB(50 * 1000);
     }
     return 0;
 }
@@ -74,27 +74,14 @@ short module_find_net() {
             }
         }
     }
-    for (short net = 1; netThid >= 0 && net < 100; net++) if (join_network(net, fd, ssid[0] == 0 ? NULL : ssid) == 1) return net;
+    for (short net = 1; netThid >= 0 && net < 100; net++) {
+        if (join_network(net, fd, ssid[0] == 0 ? NULL : ssid) == 1) {
+            if (fd > 0) sceIoClose(fd);
+            return net;
+        }
+    }
     e: if (fd > 0) sceIoClose(fd);
     return -1;
-}
-
-int module_event_thread(SceSize, void *) {
-    const short prev = selectedNetwork;
-    selectedNetwork = -1;
-    join_network(prev, -1, NULL);
-    if (netThid >= 0) selectedNetwork = prev;
-
-    netThid = -1;
-    sceKernelExitDeleteThread(0);
-    return 0;
-}
-
-void module_event_handler(int, int state, int, int, void *) {
-    if (state != PSP_NET_APCTL_STATE_DISCONNECTED || selectedNetwork < 0) return;
-    
-    netThid = sceKernelCreateThread("gpse_et", module_event_thread, 0x17, 1024 * 8, PSP_THREAD_ATTR_USER, NULL);
-    sceKernelStartThread(netThid, 0, NULL);
 }
 
 void module_setup_net() {
@@ -107,18 +94,15 @@ void module_setup_net() {
 }
 
 netgateway module_find_server() {
-    while (tryInit == 1) {
-        int state = 0;
-        if (sceNetApctlGetState(&state) == 0 && state == 4) {
-            union SceNetApctlInfo info;
-            if (sceNetApctlGetInfo(PSP_NET_APCTL_INFO_GATEWAY, &info) == 0) {
-                netgateway gateway;
-                memcpy_c(gateway.gateway, info.gateway, 16);
-                gateway.gateway[15] = 0;
-                return gateway;
-            }
+    int state = 0;
+    if (sceNetApctlGetState(&state) == 0 && state == 4) {
+        union SceNetApctlInfo info;
+        if (sceNetApctlGetInfo(PSP_NET_APCTL_INFO_GATEWAY, &info) == 0) {
+            netgateway gateway;
+            memcpy_c(gateway.gateway, info.gateway, 16);
+            gateway.gateway[15] = 0;
+            return gateway;
         }
-        sceKernelDelayThreadCB(10000);
     }
     return (netgateway) {""};
 }
@@ -135,7 +119,10 @@ int module_connect_server(const char* gateway) {
 
     sceNetInetInetPton(AF_INET, gateway, &server_addr.sin_addr);
 
-    while (tryInit == 1) {
+    while (netThid >= 0) {
+        int state = 0;
+        if (sceNetApctlGetState(&state) != 0 || state != 4) return -1;
+
         const int sock = sceNetInetSocket(AF_INET, SOCK_STREAM, 0);
         if (sock < 0) {
             sceKernelDelayThreadCB(100000);
@@ -143,44 +130,76 @@ int module_connect_server(const char* gateway) {
         }
         if (sceNetInetConnect(sock, (struct sockaddr *) &server_addr, sizeof(server_addr)) == 0) return sock;
         sceNetInetClose(sock);
+        if (sceNetApctlGetState(&state) != 0 || state != 4) return -1;
         sceKernelDelayThreadCB(1000000);
     }
 
     return -1;
 }
 
+#define LASTRECV_TIMEOUT 30000000
 void module_handle_server(const int sock) {
-    while (tryInit == 1) {
-        const char msg = '\n';
-        Pck recv = {};
-        const int bytes = sceNetInetRecv(sock, &recv, sizeof(Pck), 0);
-        
-        if (bytes == sizeof(Pck)) {
-            mutexLock(&gpsLock);
-            tcpData = recv;
-            mutexUnlock(&gpsLock);
-        }
+    Pck pkt;
+    size_t offset = 0;
+    const char msg = '\n';
 
-        for (int i = 0; tryInit == 1 && i < 200; i++) sceKernelDelayThreadCB(1000);
-        if (tryInit == 1) sceNetInetSend(sock, &msg, 1, 0);
+    SceUInt lastRecv = sceKernelGetSystemTimeLow();
+    SceUInt lastSend = lastRecv;
+
+    while (netThid >= 0) {
+        fd_set readfds;
+        FD_ZERO(&readfds);
+        FD_SET(sock, &readfds);
+
+        SceNetInetTimeval tv = {0, 50 * 1000};
+        const int sel = sceNetInetSelect(sock + 1, &readfds, NULL, NULL, &tv);
+        if (sel < 0) break;
+
+        const SceUInt now = sceKernelGetSystemTimeLow();
+
+        if (sel > 0 && FD_ISSET(sock, &readfds)) {
+            const int bytes = sceNetInetRecv(sock, (char *)&pkt + offset, sizeof(Pck) - offset, 0);
+            if (bytes <= 0) break;
+
+            lastRecv = now;
+            offset += bytes;
+
+            if (offset == sizeof(Pck)) {
+                mutexLock(&gpsLock);
+                tcpData = pkt;
+                mutexUnlock(&gpsLock);
+                offset = 0;
+            }
+        } else if ((now - lastRecv) >= LASTRECV_TIMEOUT) break;
+
+        if ((now - lastSend) >= 200000) {
+            if (sceNetInetSend(sock, &msg, 1, 0) <= 0) break;
+            lastSend = now;
+        }
     }
 }
 
-int module_net_thread(SceSize, void *) {    
+int module_net_thread(SceSize, void *) {
     module_setup_net();
     const short net = module_find_net();
     if (net < 0) goto done;
 
     selectedNetwork = net;
-    sceNetApctlAddHandler(module_event_handler, NULL);
 
-    const netgateway netg = module_find_server();
-    if (netg.gateway[0] == 0) return 0;
-    
-    const int sock = module_connect_server(netg.gateway);
-    if (sock >= 0) {
-        module_handle_server(sock);
-        sceNetInetClose(sock);
+    while (netThid >= 0) {
+        if (join_network(net, -2, NULL) != 1) break;
+
+        const netgateway netg = module_find_server();
+        if (netg.gateway[0] == 0) {
+            sceKernelDelayThreadCB(10000);
+            continue;
+        }
+
+        const int sock = module_connect_server(netg.gateway);
+        if (sock >= 0) {
+            module_handle_server(sock);
+            sceNetInetClose(sock);
+        }
     }
 
     done:
@@ -196,15 +215,20 @@ int module_net_thread(SceSize, void *) {
 }
 
 void module_net_setup() {
-    tryInit = 1;
-    netThid = sceKernelCreateThread("gpse_nt", module_net_thread, 0x17, 1024 * 128, PSP_THREAD_ATTR_USER, NULL);
-    sceKernelStartThread(netThid, 0, NULL);
+    if (netThid >= 0) return;
+    const SceUID thid = sceKernelCreateThread("gpse_nt", module_net_thread, 0x17, 1024 * 128, PSP_THREAD_ATTR_USER, NULL);
+    if (thid >= 0) {
+        netThid = thid;
+        sceKernelStartThread(thid, 0, NULL);
+    }
 }
 
 void module_net_close() {
     selectedNetwork = -1;
     const SceUID thread = netThid;
-    SceUInt max = 1000000;
     netThid = -1;
-    if (thread >= 0) sceKernelWaitThreadEndCB(thread, &max);
+    if (thread >= 0) {
+        SceUInt max = 1000000;
+        sceKernelWaitThreadEndCB(thread, &max);
+    }
 }
