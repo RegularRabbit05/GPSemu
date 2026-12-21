@@ -81,10 +81,10 @@ void module_patch_sceUsbGps() {
    mutexUnlock(&gpsLock);
 
    PATCH(hook_sceUsbGpsOpen, _sceUsbGpsOpen, "sceUSBGps_Driver", "sceUsbGps", 0x9F267D34);
-   PATCH(hook_sceUsbGpsClose, _sceUsbGpsClose, "sceUSBGps_Driver", "sceUsbGps", 0x54D26AA4);
+   PATCH(hook_sceUsbGpsClose, _sceUsbGpsClose, "sceUSBGps_Driver", "sceUsbGps", 0x6EED4811);
    PATCH(hook_sceUsbGpsGetData, _sceUsbGpsGetData, "sceUSBGps_Driver", "sceUsbGps", 0x934EC2B2);
    PATCH(hook_sceUsbGpsGetState, _sceUsbGpsGetState, "sceUSBGps_Driver", "sceUsbGps", 0x7C16AC3A);
-   PATCH(hook_sceUsbGpsGetInitDataLocation, _sceUsbGpsGetInitDataLocation, "sceUSBGps_Driver", "sceUsbGps", 0x6EED4811);
+   PATCH(hook_sceUsbGpsGetInitDataLocation, _sceUsbGpsGetInitDataLocation, "sceUSBGps_Driver", "sceUsbGps", 0x54D26AA4);
 
    module_net_setup();
 }
